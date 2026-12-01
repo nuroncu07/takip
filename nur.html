@@ -1174,48 +1174,61 @@
     transform: translate(-50%, 0);
   }
 
-  /* ===== Kurumsal tema (mavi/gri) ===== */
+  /* ===== Tema: Deniz yeşili + krem ===== */
   :root, :root[data-theme="light"] {
-    --bg: #EEF3F9; --bg-soft: #E3EBF5; --surface: #FFFFFF; --surface-hover: #F3F7FC;
-    --ink: #0B1B2E; --ink-soft: #2C4160; --ink-faint: #51668A; --line: #C9D5E4;
-    --shadow: 0 1px 2px rgba(11,27,46,.08), 0 4px 14px rgba(11,27,46,.07);
-    --shadow-sm: 0 1px 2px rgba(11,27,46,.08);
-    --primary: #1260D6; --primary-hover: #0C4BB0; --primary-tint: #E1EDFF; --primary-border: #A9C8F5;
-    --danger: #D4271C; --danger-hover: #B01D14; --danger-tint: #FEEAE8; --danger-border: #F7B4AE;
-    --emerald: #0B8A5E; --emerald-tint: #DDF7EB; --emerald-border: #9BE3C4;
-    --amber: #C96A00; --amber-tint: #FFF1D9; --amber-border: #F5CE8A;
+    --bg: #F7F4EE; --bg-soft: #EEE9DF; --surface: #FFFFFF; --surface-hover: #FBF9F5;
+    --ink: #17262B; --ink-soft: #3D5258; --ink-faint: #6A7F85; --line: #E2DBCD;
+    --shadow: 0 1px 2px rgba(23,38,43,.06), 0 8px 24px rgba(15,139,141,.08);
+    --shadow-sm: 0 1px 2px rgba(23,38,43,.07);
+    --primary: #0E8C8E; --primary-hover: #0A6F71; --primary-tint: #E0F4F3; --primary-border: #9FD9D6;
+    --on-primary: #FFFFFF; --grad-a: #0E8C8E; --grad-b: #17B3A8;
+    --teal: #0E8C8E; --teal-hover: #0A6F71; --teal-tint: #E0F4F3; --teal-border: #9FD9D6;
+    --purple: #7B5EA7; --purple-hover: #654A8E; --purple-tint: #F0EAF8; --purple-border: #D2C3E8;
+    --emerald: #2E9E5B; --emerald-hover: #247F49; --emerald-tint: #E1F5E9; --emerald-border: #A5DDBC;
+    --amber: #E08A00; --amber-hover: #B86F00; --amber-tint: #FFF2D6; --amber-border: #F4D08A;
+    --danger: #E0443E; --danger-hover: #BD332E; --danger-tint: #FDECEA; --danger-border: #F6B7B3;
   }
   :root[data-theme="dark"] {
-    --bg: #09111E; --bg-soft: #172438; --surface: #101B2C; --surface-hover: #172640;
-    --ink: #F7FAFF; --ink-soft: #C6D4E8; --ink-faint: #94AACB; --line: #2A3D58;
-    --primary: #4F9CFF; --primary-hover: #7AB4FF; --primary-tint: #14315C; --primary-border: #2F62A8;
-    --danger: #FF6B5F; --danger-hover: #FF8C82; --danger-tint: #4A1A1A; --danger-border: #9A3430;
-    --emerald: #2EDB9A; --emerald-tint: #0E3B2C; --emerald-border: #1F7556;
-    --amber: #FFB020; --amber-tint: #432B05; --amber-border: #8A5A0A;
+    --bg: #0C181B; --bg-soft: #16282B; --surface: #122225; --surface-hover: #1A2F33;
+    --ink: #F1F9F8; --ink-soft: #C3D8D6; --ink-faint: #8FAAA8; --line: #25403F;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+    --primary: #34D1C4; --primary-hover: #6BE3D9; --primary-tint: #0F3B3C; --primary-border: #1F6D6B;
+    --on-primary: #05201F; --grad-a: #2BC4B8; --grad-b: #5BE0C8;
+    --teal: #34D1C4; --teal-hover: #6BE3D9; --teal-tint: #0F3B3C; --teal-border: #1F6D6B;
+    --purple: #B79BF0; --purple-hover: #CDB8F7; --purple-tint: #2A2145; --purple-border: #4E3E80;
+    --emerald: #4BDB8A; --emerald-hover: #7BE8A9; --emerald-tint: #11382A; --emerald-border: #21694B;
+    --amber: #FFB938; --amber-hover: #FFCD6B; --amber-tint: #3F2B07; --amber-border: #86590C;
+    --danger: #FF7B72; --danger-hover: #FF9D96; --danger-tint: #4A1D1B; --danger-border: #9A3A35;
   }
+  body { background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 9%, var(--bg)) 0, var(--bg) 320px) no-repeat, var(--bg); }
   body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   .wrap { padding-top: 24px; }
-  .app-header { padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+  .app-header { padding-bottom: 16px; border-bottom: 3px solid var(--primary); margin-bottom: 22px; border-image: linear-gradient(90deg, var(--grad-a), var(--grad-b), transparent) 1; }
   h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.2px; }
   .dept-title { background: transparent; border: none; padding: 0; color: var(--primary); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
-  .card { border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
+  .card { border-radius: 16px; padding: 22px; box-shadow: var(--shadow); }
   .card h2 { font-size: 1.05rem; }
   input, select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-height: 42px; }
   input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-tint); }
   button { border-radius: 8px; min-height: 40px; }
-  .btn-primary { background: var(--primary); box-shadow: none; }
-  .btn-primary:hover { transform: none; }
+  .btn-primary { background: linear-gradient(135deg, var(--grad-a), var(--grad-b)); color: var(--on-primary); box-shadow: 0 4px 12px rgba(14,140,142,.28); }
+  .btn-primary:hover { background: linear-gradient(135deg, var(--primary-hover), var(--grad-a)); transform: translateY(-1px); }
   .btn-cloud, .btn-teal, .btn-amber, .btn-purple, .btn-emerald {
     background: var(--primary-tint); color: var(--primary); border: 1px solid var(--primary-border); box-shadow: none;
   }
   .btn-cloud:hover, .btn-teal:hover, .btn-amber:hover, .btn-purple:hover, .btn-emerald:hover {
-    background: var(--primary); color: #FFFFFF; transform: none;
+    background: var(--primary); color: var(--on-primary); transform: none;
   }
   .btn-outline { border: 1px solid var(--line); color: var(--ink); }
   .btn-cloud, .btn-teal, .btn-amber, .btn-purple, .btn-emerald { font-weight: 700; }
   .students-table thead th { color: var(--ink-soft); }
   .students-table thead th { background: var(--bg-soft); border-bottom: 1px solid var(--line); }
   .mini-day { border-radius: 8px; }
+  .btn-form-toggle.active, .btn-form-toggle.active .toggle-icon-badge, .btn-icon.active,
+  .chip-primary.active, .cal-tabs button.active { color: var(--on-primary); }
+  .btn-form-toggle.active, .chip-primary.active { box-shadow: 0 3px 10px rgba(14,140,142,.3); }
+  .btn-admin-toggle.active { background: var(--ink-soft); border-color: var(--ink-soft); color: var(--surface); box-shadow: none; }
   @media (max-width: 768px) {
     .wrap { padding: 14px 10px; }
     .card { padding: 14px; border-radius: 10px; }

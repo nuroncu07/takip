@@ -2940,22 +2940,63 @@ if (importInput) {
 }
 
 var CHUNK = 400;
-async function cloudSaveStudents(list) {
+var pendingWrites = 0, statusTimer = null;
+function setSaveStatus(kind, text) {
+  var el = document.getElementById('save-status');
+  if (!el) return;
+  clearTimeout(statusTimer);
+  var colors = { saving: '#374151', ok: '#059669', offline: '#d97706', error: '#dc2626' };
+  el.style.background = colors[kind];
+  el.textContent = text;
+  el.style.display = 'block';
+  if (kind === 'ok' || kind === 'error') {
+    statusTimer = setTimeout(function() { if (pendingWrites === 0) el.style.display = 'none'; }, kind === 'ok' ? 2500 : 8000);
+  }
+}
+function refreshSaveStatus() {
+  if (pendingWrites <= 0) return;
+  if (navigator.onLine === false) setSaveStatus('offline', '⚠ Bağlantı yok, henüz kaydedilmedi');
+  else setSaveStatus('saving', 'Kaydediliyor…');
+}
+async function trackedWrite(fn) {
+  pendingWrites++;
+  refreshSaveStatus();
   try {
+    await fn();
+    pendingWrites--;
+    if (pendingWrites === 0) setSaveStatus('ok', '✓ Kaydedildi'); else refreshSaveStatus();
+    return true;
+  } catch (e) {
+    pendingWrites--;
+    console.error(e);
+    setSaveStatus('error', '⚠ Kaydedilemedi');
+    return false;
+  }
+}
+window.addEventListener('online', refreshSaveStatus);
+window.addEventListener('offline', refreshSaveStatus);
+window.addEventListener('beforeunload', function(e) {
+  if (pendingWrites > 0) { e.preventDefault(); e.returnValue = ''; return ''; }
+});
+
+async function cloudSaveStudents(list) {
+  var ok = await trackedWrite(async function() {
     for (var i = 0; i < list.length; i += CHUNK) {
       var b = db.batch();
       list.slice(i, i + CHUNK).forEach(function(s) { b.set(db.collection('students').doc(s.id), s, { merge: true }); });
       await b.commit();
     }
-  } catch (e) { console.error(e); showToast('Öğrenci buluta yazılamadı. Yetki veya bağlantı hatası.'); }
+  });
+  if (!ok) showToast('Öğrenci buluta yazılamadı. Yetki veya bağlantı hatası.');
 }
 function absDocId(grup, iso) { return (grup || 'genel').replace(/[\/\s]+/g, '_') + '__' + iso.slice(0, 7); }
 async function cloudToggleAbsence(sid, grup, iso, added) {
-  try {
+  var ok = await trackedWrite(function() {
     var upd = {};
     upd[sid] = added ? firebase.firestore.FieldValue.arrayUnion(iso) : firebase.firestore.FieldValue.arrayRemove(iso);
-    await db.collection('attendance').doc(absDocId(grup, iso)).set({ grup: grup || '', ay: iso.slice(0, 7), days: upd }, { merge: true });
-  } catch (e) { console.error(e); showToast('Devamsızlık buluta yazılamadı. Yetki veya bağlantı hatası.'); }
+    return db.collection('attendance').doc(absDocId(grup, iso)).set({ grup: grup || '', ay: iso.slice(0, 7), days: upd }, { merge: true });
+  });
+  if (!ok) showToast('Devamsızlık buluta yazılamadı. Yetki veya bağlantı hatası.');
 }
 async function migrateOldAbsences() {
   if (!isUserAdmin()) return;
@@ -3039,5 +3080,6 @@ async function loadFromCloud() {
 
 renderAuthBar();
 </script>
+<div id="save-status" style="display:none;position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:80vw"></div>
 </body>
 </html>

@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <title>Hoca Ahmet Yesevi Uluslararası Türk-Kazak Üniversitesi - Devam Takip</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -1169,6 +1172,49 @@
   #toast.show {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+
+  /* ===== Kurumsal tema (mavi/gri) ===== */
+  :root, :root[data-theme="light"] {
+    --bg: #F2F5F9; --bg-soft: #EAEFF5; --surface: #FFFFFF; --surface-hover: #F6F8FB;
+    --ink: #1A2B3C; --ink-soft: #44546A; --ink-faint: #6B7C93; --line: #D9E1EB;
+    --shadow: 0 1px 2px rgba(16,42,67,.06), 0 4px 12px rgba(16,42,67,.05);
+    --shadow-sm: 0 1px 2px rgba(16,42,67,.06);
+    --primary: #1F4E8C; --primary-hover: #173F73; --primary-tint: #E8F0FA; --primary-border: #BFD3EA;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0D1520; --bg-soft: #1A2636; --surface: #142030; --surface-hover: #1B2A3D;
+    --ink: #E8EEF5; --ink-soft: #9FB0C6; --ink-faint: #7488A1; --line: #26364A;
+    --primary: #5B9BDB; --primary-hover: #7DB2E8; --primary-tint: #1B2F48; --primary-border: #2F4F77;
+  }
+  body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { padding-top: 24px; }
+  .app-header { padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+  h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.2px; }
+  .dept-title { background: transparent; border: none; padding: 0; color: var(--primary); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  .card { border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 1.05rem; }
+  input, select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-height: 42px; }
+  input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-tint); }
+  button { border-radius: 8px; min-height: 40px; }
+  .btn-primary { background: var(--primary); box-shadow: none; }
+  .btn-primary:hover { transform: none; }
+  .btn-cloud, .btn-teal, .btn-amber, .btn-purple, .btn-emerald {
+    background: var(--primary-tint); color: var(--primary); border: 1px solid var(--primary-border); box-shadow: none;
+  }
+  .btn-cloud:hover, .btn-teal:hover, .btn-amber:hover, .btn-purple:hover, .btn-emerald:hover {
+    background: var(--primary); color: #FFFFFF; transform: none;
+  }
+  .btn-outline { border: 1px solid var(--line); }
+  .students-table thead th { background: var(--bg-soft); border-bottom: 1px solid var(--line); }
+  .mini-day { border-radius: 8px; }
+  @media (max-width: 768px) {
+    .wrap { padding: 14px 10px; }
+    .card { padding: 14px; border-radius: 10px; }
+    input, select { font-size: 16px; }
+    button { min-height: 44px; }
+    .mini-day { height: 40px; }
+    .cal-day { padding: 10px 2px; }
   }
 </style>
 </head>

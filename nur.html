@@ -1367,9 +1367,10 @@
     <div class="card">
       <h2>Toplu Veri & Excel İşlemleri</h2>
       <div class="row-actions">
-        <button type="button" class="btn-cloud" id="cloud-sync-btn">☁️ Buluta Kaydet</button>
-        <button class="btn-outline" id="export-students-btn">📥 Öğrenci Listesi</button>
-        <button class="btn-emerald" id="export-absence-btn">📊 Devamsızlık Çizelgesi</button>
+        <button type="button" class="btn-cloud admin-only" id="migrate-btn" style="display:none">🔁 Eski Devamsızlıkları Aktar</button>
+        <button class="btn-outline admin-only" id="export-students-btn" style="display:none">📥 Öğrenci Listesi</button>
+        <button class="btn-emerald admin-only" id="export-absence-btn" style="display:none">📊 Devamsızlık Çizelgesi</button>
+        <button class="btn-cloud admin-only" id="backup-btn" style="display:none">💾 Yedek İndir</button>
         <button class="btn-purple file-btn">
           📂 İçe Aktar
           <input type="file" id="import-file" accept=".xlsx,.xls">
@@ -1574,7 +1575,13 @@ function canTeacherAccessStudent(student) {
 // ==========================================
 // GİRİŞ EKRANI KİLİDİ & ONAY SİSTEMİ
 // ==========================================
+function applyAdminOnly() {
+  var show = isUserAdmin();
+  document.querySelectorAll('.admin-only').forEach(function(el) { el.style.display = show ? '' : 'none'; });
+}
+
 function renderAuthBar() {
+  applyAdminOnly();
   var gateScreen = document.getElementById('gate-screen');
   var mainWorkspace = document.getElementById('main-workspace');
   var gateIcon = document.getElementById('gate-icon');
@@ -2244,6 +2251,7 @@ function toggleAbsence(studentId, iso){
     });
   }
   saveAbsences();
+  cloudToggleAbsence(studentId, studentObj ? studentObj.grup : '', iso, idx < 0);
 }
 
 function renderFilterChips(){
@@ -2516,8 +2524,12 @@ async function deleteStudent(id){
   try {
     var batch = db.batch();
     batch.delete(db.collection('students').doc(id));
-    removedAbsences.forEach(function(a) {
-      if (a && a.id) batch.delete(db.collection('absences').doc(a.id));
+    var months = {};
+    removedAbsences.forEach(function(a) { if (a && a.tarih) months[a.tarih.slice(0, 7)] = 1; });
+    Object.keys(months).forEach(function(m) {
+      var upd = {}; upd[id] = firebase.firestore.FieldValue.delete();
+      batch.set(db.collection('attendance').doc(absDocId(s ? s.grup : '', m + '-01')),
+        { grup: (s && s.grup) || '', ay: m, days: upd }, { merge: true });
     });
     await batch.commit();
   } catch (err) {
@@ -2601,6 +2613,7 @@ function renderEditPanel(container, student){
       student.ownerEmail = currentAuthUser.email || '';
     }
     saveStudents();
+    cloudSaveStudents([student]);
     editStudentId = null;
     renderStudents();
     showToast('Öğrenci bilgileri güncellendi.');
@@ -2789,6 +2802,7 @@ if (addStudentBtn) {
       ownerEmail: currentAuthUser.email || ''
     });
     saveStudents();
+    cloudSaveStudents([students[students.length - 1]]);
     document.getElementById('s-ad').value = '';
     document.getElementById('s-soyad').value = '';
     renderStudents();
@@ -2796,63 +2810,27 @@ if (addStudentBtn) {
   });
 }
 
-var cloudSyncBtn = document.getElementById('cloud-sync-btn');
-if (cloudSyncBtn) {
-  cloudSyncBtn.addEventListener('click', async function() {
-    if (!isApprovedUser()) {
-      showToast('Buluta kaydetmek için onaylı hesap gerekli.');
-      return;
-    }
-
-    showToast("Buluta yedekleniyor...");
-    try {
-      await touchExistingUserLogin(currentAuthUser, currentUserProfile || {});
-
-      var adminMode = isUserAdmin();
-      var studentsToSave = students
-        .filter(function(s) { return adminMode || !s.ownerUid || s.ownerUid === currentAuthUser.uid || canTeacherAccessStudent(s); })
-        .map(function(s) {
-          return Object.assign({}, s, {
-            ownerUid: s.ownerUid || currentAuthUser.uid,
-            ownerEmail: s.ownerEmail || (currentAuthUser.email || '')
-          });
-        });
-
-      var allowedStudentIds = new Set(studentsToSave.map(function(s) { return s.id; }));
-      var absencesToSave = absences
-        .filter(function(a) {
-          if (adminMode) return true;
-          if (a.ownerUid && a.ownerUid === currentAuthUser.uid) return true;
-          return allowedStudentIds.has(a.studentId);
-        })
-        .map(function(a) {
-          return Object.assign({}, a, {
-            ownerUid: a.ownerUid || currentAuthUser.uid,
-            ownerEmail: a.ownerEmail || (currentAuthUser.email || '')
-          });
-        });
-
-      if (studentsToSave.length > 0 || absencesToSave.length > 0) {
-        const batch = db.batch();
-        studentsToSave.forEach(s => batch.set(db.collection('students').doc(s.id), s, { merge: true }));
-        absencesToSave.forEach(a => batch.set(db.collection('absences').doc(a.id), a, { merge: true }));
-        await batch.commit();
-      }
-      if (adminMode) {
-        await loadAllProfilesForAdmin();
-      }
-      showToast("Bulut senkronizasyonu tamamlandı!");
-    } catch (e) {
-      console.error(e);
-      showToast("Bulut kaydı sırasında yetki veya bağlantı hatası oluştu!");
-    }
+var backupBtn = document.getElementById('backup-btn');
+if (backupBtn) {
+  backupBtn.addEventListener('click', function() {
+    if (!isUserAdmin()) return;
+    var d = new Date().toISOString().slice(0, 10);
+    var blob = new Blob([JSON.stringify({ tarih: d, ogrenciler: students, devamsizliklar: absences }, null, 1)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'devamsizlik-yedek-' + d + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+    showToast('Yedek indirildi.');
   });
 }
+var migrateBtn = document.getElementById('migrate-btn');
+if (migrateBtn) { migrateBtn.addEventListener('click', migrateOldAbsences); }
 
 var expStudentsBtn = document.getElementById('export-students-btn');
 if (expStudentsBtn) {
   expStudentsBtn.addEventListener('click', function() {
-    if (!isApprovedUser()) return;
+    if (!isUserAdmin()) return;
     if (typeof XLSX === 'undefined') { alert('Excel kütüphanesi yüklenemedi. Bağlantınızı kontrol edin.'); return; }
     var data = students.map(function(s) { return { 'Adı': s.ad, 'Soyadı': s.soyad, 'Bölüm': s.bolum, 'Kur': s.kur, 'Grup': s.grup }; });
     var ws = XLSX.utils.json_to_sheet(data);
@@ -2865,7 +2843,7 @@ if (expStudentsBtn) {
 var expAbsenceBtn = document.getElementById('export-absence-btn');
 if (expAbsenceBtn) {
   expAbsenceBtn.addEventListener('click', function() {
-    if (!isApprovedUser()) return;
+    if (!isUserAdmin()) return;
     if (typeof XLSX === 'undefined') { alert('Excel kütüphanesi yüklenemedi. Bağlantınızı kontrol edin.'); return; }
     var dates = Array.from(new Set(absences.map(function(a) { return a.tarih; }))).sort();
     if(dates.length === 0){
@@ -2947,6 +2925,7 @@ if (importInput) {
           added++;
         });
         saveStudents();
+        cloudSaveStudents(students.slice(students.length - added));
         renderChips();
         renderFilterChips();
         renderStudents();
@@ -2960,25 +2939,74 @@ if (importInput) {
   });
 }
 
-async function loadFromCloud() {
-  if (!isApprovedUser()) {
-    students = [];
-    absences = [];
-    return;
-  }
+var CHUNK = 400;
+async function cloudSaveStudents(list) {
+  try {
+    for (var i = 0; i < list.length; i += CHUNK) {
+      var b = db.batch();
+      list.slice(i, i + CHUNK).forEach(function(s) { b.set(db.collection('students').doc(s.id), s, { merge: true }); });
+      await b.commit();
+    }
+  } catch (e) { console.error(e); showToast('Öğrenci buluta yazılamadı. Yetki veya bağlantı hatası.'); }
+}
+function absDocId(grup, iso) { return (grup || 'genel').replace(/[\/\s]+/g, '_') + '__' + iso.slice(0, 7); }
+async function cloudToggleAbsence(sid, grup, iso, added) {
+  try {
+    var upd = {};
+    upd[sid] = added ? firebase.firestore.FieldValue.arrayUnion(iso) : firebase.firestore.FieldValue.arrayRemove(iso);
+    await db.collection('attendance').doc(absDocId(grup, iso)).set({ grup: grup || '', ay: iso.slice(0, 7), days: upd }, { merge: true });
+  } catch (e) { console.error(e); showToast('Devamsızlık buluta yazılamadı. Yetki veya bağlantı hatası.'); }
+}
+async function migrateOldAbsences() {
+  if (!isUserAdmin()) return;
+  if (!confirm('Eski devamsızlık kayıtları yeni yapıya aktarılacak. Devam edilsin mi?')) return;
+  showToast('Aktarım başladı, lütfen bekleyin...');
+  try {
+    var sMap = {}; students.forEach(function(s) { sMap[s.id] = s; });
+    var snap = await db.collection('absences').get();
+    var groups = {};
+    snap.docs.forEach(function(d) {
+      var a = d.data(), s = sMap[a.studentId];
+      if (!s || !a.tarih) return;
+      var k = absDocId(s.grup, a.tarih);
+      var g = groups[k] || (groups[k] = { grup: s.grup || '', ay: a.tarih.slice(0, 7), days: {} });
+      (g.days[a.studentId] = g.days[a.studentId] || []).push(a.tarih);
+    });
+    var keys = Object.keys(groups);
+    for (var i = 0; i < keys.length; i += 200) {
+      var b = db.batch();
+      keys.slice(i, i + 200).forEach(function(k) {
+        var g = groups[k], days = {};
+        Object.keys(g.days).forEach(function(sid) { days[sid] = firebase.firestore.FieldValue.arrayUnion.apply(null, g.days[sid]); });
+        b.set(db.collection('attendance').doc(k), { grup: g.grup, ay: g.ay, days: days }, { merge: true });
+      });
+      await b.commit();
+    }
+    showToast('Aktarım tamamlandı: ' + snap.size + ' kayıt, ' + keys.length + ' belge.');
+    await loadFromCloud();
+  } catch (e) { console.error(e); showToast('Aktarım hatası: ' + (e.code || e.message)); }
+}
 
+async function loadFromCloud() {
+  if (!isApprovedUser()) { students = []; absences = []; return; }
   try {
     var adminMode = isUserAdmin();
-    const sSnap = await db.collection('students').get();
-    var fetchedStudents = sSnap.docs.map(function(doc) {
-      var d = doc.data();
-      d.id = d.id || doc.id;
-      return d;
-    }).filter(function(s) {
-      return adminMode || canTeacherAccessStudent(s);
-    });
-
-    students = fetchedStudents;
+    var sDocs = [], aDocs = [];
+    if (adminMode) {
+      sDocs = (await db.collection('students').get()).docs;
+      aDocs = (await db.collection('attendance').get()).docs;
+    } else {
+      var res = await Promise.all(getAssignedGroups().map(function(g) {
+        return Promise.all([
+          db.collection('students').where('grup', '==', g).get(),
+          db.collection('attendance').where('grup', '==', g).get()
+        ]);
+      }));
+      res.forEach(function(r) { sDocs = sDocs.concat(r[0].docs); aDocs = aDocs.concat(r[1].docs); });
+    }
+    var seen = {};
+    students = sDocs.map(function(doc) { var d = doc.data(); d.id = d.id || doc.id; return d; })
+      .filter(function(s) { if (seen[s.id]) return false; seen[s.id] = 1; return adminMode || canTeacherAccessStudent(s); });
     saveStudents();
     rebuildCategoriesFromStudents();
     saveDepartments();
@@ -2986,18 +3014,19 @@ async function loadFromCloud() {
     saveGruplar();
 
     var allowedIds = new Set(students.map(function(s) { return s.id; }));
-    const aSnap = await db.collection('absences').get();
-    absences = aSnap.docs.map(function(doc) {
-      var a = doc.data();
-      a.id = a.id || doc.id;
-      return a;
-    }).filter(function(a) {
-      return adminMode || allowedIds.has(a.studentId);
+    absences = [];
+    aDocs.forEach(function(doc) {
+      var days = doc.data().days || {};
+      Object.keys(days).forEach(function(sid) {
+        if (!allowedIds.has(sid)) return;
+        (days[sid] || []).forEach(function(t) { absences.push({ id: sid + '_' + t, studentId: sid, tarih: t }); });
+      });
     });
     saveAbsences();
 
     if (filterBolum && !listIncludesNormalized(departments, filterBolum)) filterBolum = '';
     if (filterGrup && !listIncludesNormalized(gruplar, filterGrup)) filterGrup = '';
+    applyAdminOnly();
 
     renderChips();
     renderFilterChips();

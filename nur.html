@@ -1176,16 +1176,22 @@
 
   /* ===== Kurumsal tema (mavi/gri) ===== */
   :root, :root[data-theme="light"] {
-    --bg: #F2F5F9; --bg-soft: #EAEFF5; --surface: #FFFFFF; --surface-hover: #F6F8FB;
-    --ink: #1A2B3C; --ink-soft: #44546A; --ink-faint: #6B7C93; --line: #D9E1EB;
-    --shadow: 0 1px 2px rgba(16,42,67,.06), 0 4px 12px rgba(16,42,67,.05);
-    --shadow-sm: 0 1px 2px rgba(16,42,67,.06);
-    --primary: #1F4E8C; --primary-hover: #173F73; --primary-tint: #E8F0FA; --primary-border: #BFD3EA;
+    --bg: #EEF3F9; --bg-soft: #E3EBF5; --surface: #FFFFFF; --surface-hover: #F3F7FC;
+    --ink: #0B1B2E; --ink-soft: #2C4160; --ink-faint: #51668A; --line: #C9D5E4;
+    --shadow: 0 1px 2px rgba(11,27,46,.08), 0 4px 14px rgba(11,27,46,.07);
+    --shadow-sm: 0 1px 2px rgba(11,27,46,.08);
+    --primary: #1260D6; --primary-hover: #0C4BB0; --primary-tint: #E1EDFF; --primary-border: #A9C8F5;
+    --danger: #D4271C; --danger-hover: #B01D14; --danger-tint: #FEEAE8; --danger-border: #F7B4AE;
+    --emerald: #0B8A5E; --emerald-tint: #DDF7EB; --emerald-border: #9BE3C4;
+    --amber: #C96A00; --amber-tint: #FFF1D9; --amber-border: #F5CE8A;
   }
   :root[data-theme="dark"] {
-    --bg: #0D1520; --bg-soft: #1A2636; --surface: #142030; --surface-hover: #1B2A3D;
-    --ink: #E8EEF5; --ink-soft: #9FB0C6; --ink-faint: #7488A1; --line: #26364A;
-    --primary: #5B9BDB; --primary-hover: #7DB2E8; --primary-tint: #1B2F48; --primary-border: #2F4F77;
+    --bg: #09111E; --bg-soft: #172438; --surface: #101B2C; --surface-hover: #172640;
+    --ink: #F7FAFF; --ink-soft: #C6D4E8; --ink-faint: #94AACB; --line: #2A3D58;
+    --primary: #4F9CFF; --primary-hover: #7AB4FF; --primary-tint: #14315C; --primary-border: #2F62A8;
+    --danger: #FF6B5F; --danger-hover: #FF8C82; --danger-tint: #4A1A1A; --danger-border: #9A3430;
+    --emerald: #2EDB9A; --emerald-tint: #0E3B2C; --emerald-border: #1F7556;
+    --amber: #FFB020; --amber-tint: #432B05; --amber-border: #8A5A0A;
   }
   body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   .wrap { padding-top: 24px; }
@@ -1205,7 +1211,9 @@
   .btn-cloud:hover, .btn-teal:hover, .btn-amber:hover, .btn-purple:hover, .btn-emerald:hover {
     background: var(--primary); color: #FFFFFF; transform: none;
   }
-  .btn-outline { border: 1px solid var(--line); }
+  .btn-outline { border: 1px solid var(--line); color: var(--ink); }
+  .btn-cloud, .btn-teal, .btn-amber, .btn-purple, .btn-emerald { font-weight: 700; }
+  .students-table thead th { color: var(--ink-soft); }
   .students-table thead th { background: var(--bg-soft); border-bottom: 1px solid var(--line); }
   .mini-day { border-radius: 8px; }
   @media (max-width: 768px) {

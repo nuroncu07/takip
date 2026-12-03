@@ -1275,7 +1275,11 @@
   .abs-badge.warn { background: var(--amber-tint); color: var(--amber); border-color: var(--amber-border); }
   .abs-badge.crit { background: var(--danger-tint); color: var(--danger); border-color: var(--danger-border); }
   .mini-day, .cal-day { position: relative; }
-  .hrs { position: absolute; top: 1px; right: 3px; font-size: 0.6rem; font-weight: 700; line-height: 1; opacity: 0.9; }
+  .hrs { position: absolute; top: 1px; right: 3px; font-size: 0.72rem; font-weight: 800; line-height: 1; }
+  .mode-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .mode-btn { border: none; border-radius: 0; background: var(--surface); color: var(--ink-soft); min-height: 36px; padding: 6px 16px; font-weight: 600; box-shadow: none; }
+  .mode-btn.active[data-mode="d"] { background: var(--danger-tint); color: var(--danger); box-shadow: inset 0 0 0 2px var(--danger); }
+  .mode-btn.active[data-mode="i"] { background: var(--amber-tint); color: var(--amber); box-shadow: inset 0 0 0 2px var(--amber); }
   .mini-day.excused, .cal-day.excused { background: var(--amber-tint); color: var(--amber); border-color: var(--amber-border); font-weight: 700; }
   .hours-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 14px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.9rem; color: var(--ink-soft); }
   .hours-bar label { display: flex; align-items: center; gap: 8px; }
@@ -1333,15 +1337,18 @@
 </section>
 
 <section class="hours-bar" id="hours-bar" style="display:none">
-  <label>Günlük ders saati <input type="number" id="day-hours" min="1" max="24" step="0.5" value="6"></label>
-  <label class="chk"><input type="checkbox" id="ask-hours"> Her işaretlemede saati sor</label>
-  <span class="hint">Güne dokunun: devamsız → izinli → kaldır</span>
+  <div class="mode-switch" role="group" aria-label="İşaretleme türü">
+    <button type="button" class="mode-btn active" data-mode="d">Devamsız</button>
+    <button type="button" class="mode-btn" data-mode="i">İzinli</button>
+  </div>
+  <label>Günlük ders saati <input type="number" id="day-hours" min="1" max="24" step="1" value="6"></label>
+  <span class="hint">Güne her dokunuşta 1 saat eklenir (1, 2, 3…). Günlük saate ulaşınca bir sonraki dokunuş kaldırır.</span>
 </section>
 
 
 <section class="risk-strip" id="risk-strip" role="alert" style="display:none">
   <div class="risk-text"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.1"/></svg><span id="risk-text"></span></div>
-  <button type="button" id="risk-filter-btn">Risklileri Göster</button>
+  <button type="button" id="risk-filter-btn">Sınırı Aşanları Göster</button>
 </section>
 
 
@@ -2392,9 +2399,8 @@ function renderChips(){
   }, 'Henüz grup eklenmedi.', 'chip-purple', 'grup');
 }
 
-var HOURS_KEY = 'yoklama_gunluk_saat', ASK_KEY = 'yoklama_saat_sor';
+var HOURS_KEY = 'yoklama_gunluk_saat', markMode = 'd', absTimers = {};
 function getDayHours() { var v = parseFloat(localStorage.getItem(HOURS_KEY)); return v > 0 ? v : 6; }
-function getAskHours() { return localStorage.getItem(ASK_KEY) === '1'; }
 function fmtH(n) { return String(Math.round((n || 0) * 10) / 10); }
 function getAbsence(studentId, iso) {
   return absences.find(function(a) { return a.studentId === studentId && a.tarih === iso; });
@@ -2409,44 +2415,57 @@ function absenceHoursTag(studentId, iso) {
   var a = getAbsence(studentId, iso);
   return a ? '<span class="hrs">' + fmtH(a.saat || getDayHours()) + '</span>' : '';
 }
+function sumDevamsiz(studentId) {
+  var n = 0;
+  absences.forEach(function(a) { if (a.studentId === studentId && (a.durum || 'd') === 'd') n += (a.saat || 0); });
+  return n;
+}
+function scheduleCloudAbsence(sid, grup, iso) {
+  var key = sid + '|' + iso;
+  if (absTimers[key]) { clearTimeout(absTimers[key]); }
+  else { pendingWrites++; refreshSaveStatus(); }
+  absTimers[key] = setTimeout(function() {
+    delete absTimers[key];
+    var a = getAbsence(sid, iso);
+    cloudSetAbsence(sid, grup, iso, a ? (a.durum || 'd') : null, a ? a.saat : 0);
+    pendingWrites--;
+  }, 700);
+}
 function toggleAbsence(studentId, iso){
   if (!isApprovedUser()) return;
   var studentObj = students.find(function(x) { return x.id === studentId; });
   var cur = getAbsence(studentId, iso);
-  var next = !cur ? 'd' : ((cur.durum || 'd') === 'd' ? 'i' : null);
-  var hours = cur ? (cur.saat || getDayHours()) : getDayHours();
-  if (!cur && getAskHours()) {
-    var ans = prompt('Kaç saat? (örn. 6)', String(hours));
-    if (ans === null) return;
-    var n = parseFloat(String(ans).replace(',', '.'));
-    if (!(n > 0 && n <= 24)) { showToast('Geçerli bir saat girin (0-24).'); return; }
-    hours = n;
-  }
-  if (next === null) {
-    absences = absences.filter(function(x) { return !(x.studentId === studentId && x.tarih === iso); });
-  } else if (cur) {
-    cur.durum = next; cur.saat = hours;
-  } else {
+  var maxH = getDayHours();
+  var before = sumDevamsiz(studentId);
+  var wasNew = !cur;
+  if (!cur) {
     absences.push({
       id: Date.now()+Math.random().toString(16).slice(2),
       studentId: studentId,
       tarih: iso,
-      durum: next,
-      saat: hours,
+      durum: markMode,
+      saat: 1,
       ownerUid: (studentObj && studentObj.ownerUid) ? studentObj.ownerUid : currentAuthUser.uid,
       ownerEmail: (studentObj && studentObj.ownerEmail) ? studentObj.ownerEmail : (currentAuthUser.email || '')
     });
+  } else if ((cur.durum || 'd') !== markMode) {
+    cur.durum = markMode;
+  } else if ((cur.saat || 0) >= maxH) {
+    absences = absences.filter(function(x) { return !(x.studentId === studentId && x.tarih === iso); });
+  } else {
+    cur.saat = (cur.saat || 0) + 1;
   }
   saveAbsences();
-  cloudSetAbsence(studentId, studentObj ? studentObj.grup : '', iso, next, hours);
-  if (next === 'd') {
-    var total = 0;
-    absences.forEach(function(a) { if (a.studentId === studentId && (a.durum || 'd') === 'd') total += (a.saat || 0); });
+  scheduleCloudAbsence(studentId, studentObj ? studentObj.grup : '', iso);
+  var after = sumDevamsiz(studentId);
+  if (after > before) {
     var nm = studentObj ? ((studentObj.ad || '') + ' ' + (studentObj.soyad || '')).trim() : 'Öğrenci';
-    if (total >= CRIT_LIMIT) {
-      setTimeout(function() { alert('⚠️ UYARI: ' + nm + ' toplam ' + fmtH(total) + ' saat devamsız. ' + CRIT_LIMIT + ' saatlik devamsızlık sınırına ulaştı veya aştı!'); }, 60);
-    } else if (total >= WARN_LIMIT) {
-      showToast('⚠️ ' + nm + ': ' + fmtH(total) + ' saat devamsız (uyarı ' + WARN_LIMIT + ', üst sınır ' + CRIT_LIMIT + ' saat).');
+    if (after >= CRIT_LIMIT) {
+      if (before < CRIT_LIMIT || wasNew) {
+        setTimeout(function() { alert('⚠️ UYARI: ' + nm + ' toplam ' + fmtH(after) + ' saat devamsız. ' + CRIT_LIMIT + ' saatlik devamsızlık sınırına ulaştı veya aştı!'); }, 60);
+      } else {
+        showToast('⚠️ ' + nm + ': ' + fmtH(after) + ' saat. ' + CRIT_LIMIT + ' saatlik sınır aşıldı.');
+      }
     }
   }
 }
@@ -2541,7 +2560,7 @@ function miniWeekHtml(studentId){
 var ICON_EDIT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
 var ICON_CAL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>';
 
-var WARN_LIMIT = 20, CRIT_LIMIT = 36, riskOnly = false, absCountMap = {};
+var CRIT_LIMIT = 36, riskOnly = false, absCountMap = {};
 var excMap = {};
 function buildAbsCountMap() {
   absCountMap = {}; excMap = {};
@@ -2554,7 +2573,6 @@ function buildAbsCountMap() {
 function absBadge(id) {
   var n = absCountMap[id] || 0;
   if (n >= CRIT_LIMIT) return ' <span class="abs-badge crit">' + fmtH(n) + ' saat · sınır aşıldı</span>';
-  if (n >= WARN_LIMIT) return ' <span class="abs-badge warn">' + fmtH(n) + ' saat</span>';
   return '';
 }
 function todayLocalISO() {
@@ -2569,11 +2587,10 @@ function updateSummary(list) {
   var box = document.getElementById('summary-grid');
   if (!box) return;
   var today = todayLocalISO();
-  var byId = {}, groups = {}, warn = 0, crit = 0;
+  var byId = {}, groups = {}, crit = 0;
   list.forEach(function(s) {
     byId[s.id] = s; groups[normalizeText(s.grup || '')] = 1;
-    var n = absCountMap[s.id] || 0;
-    if (n >= CRIT_LIMIT) crit++; else if (n >= WARN_LIMIT) warn++;
+    if ((absCountMap[s.id] || 0) >= CRIT_LIMIT) crit++;
   });
   var absToday = 0;
   absences.forEach(function(a) { if (byId[a.studentId] && a.tarih === today && (a.durum || 'd') === 'd') absToday++; });
@@ -2582,20 +2599,17 @@ function updateSummary(list) {
   document.getElementById('sum-count-sub').textContent = gc ? gc + ' grup' : '';
   document.getElementById('sum-today').textContent = absToday;
   document.getElementById('sum-today-sub').textContent = list.length ? 'Listedekilerin %' + Math.round(absToday * 100 / list.length) + "'i" : '';
-  var risk = warn + crit;
   var vEl = document.getElementById('sum-top');
-  vEl.textContent = risk + ' kursiyer';
-  vEl.style.color = crit > 0 ? 'var(--danger)' : (risk > 0 ? 'var(--amber)' : '');
-  document.getElementById('sum-top-sub').textContent = WARN_LIMIT + '+ saat · ' + CRIT_LIMIT + '+ saat: ' + crit;
+  vEl.textContent = crit + ' kursiyer';
+  vEl.style.color = crit > 0 ? 'var(--danger)' : '';
+  document.getElementById('sum-top-sub').textContent = CRIT_LIMIT + ' saat ve üzeri devamsız';
   var strip = document.getElementById('risk-strip');
   if (strip) {
-    if (risk > 0) {
-      var txt = '<strong>Devamsızlık uyarısı:</strong> ' + WARN_LIMIT + ' saat ve üzeri devamsızlığı olan ' + risk + ' kursiyer var';
-      txt += crit > 0 ? '; ' + crit + ' kursiyer ' + CRIT_LIMIT + ' saatlik sınıra ulaştı veya aştı.' : '.';
-      document.getElementById('risk-text').innerHTML = txt;
-      strip.className = 'risk-strip' + (crit > 0 ? ' crit' : '');
+    if (crit > 0) {
+      document.getElementById('risk-text').innerHTML = '<strong>Devamsızlık uyarısı:</strong> ' + crit + ' kursiyer ' + CRIT_LIMIT + ' saatlik devamsızlık sınırına ulaştı veya aştı.';
+      strip.className = 'risk-strip crit';
       strip.style.display = '';
-      document.getElementById('risk-filter-btn').textContent = riskOnly ? 'Tümünü Göster' : 'Risklileri Göster';
+      document.getElementById('risk-filter-btn').textContent = riskOnly ? 'Tümünü Göster' : 'Sınırı Aşanları Göster';
     } else {
       strip.style.display = 'none';
       riskOnly = false;
@@ -2624,7 +2638,7 @@ function renderStudents(){
   });
 
   updateSummary(baseList);
-  var list = riskOnly ? baseList.filter(function(s) { return (absCountMap[s.id] || 0) >= WARN_LIMIT; }) : baseList;
+  var list = riskOnly ? baseList.filter(function(s) { return (absCountMap[s.id] || 0) >= CRIT_LIMIT; }) : baseList;
 
   if (count) {
     var countText = list.length + ' öğrenci';
@@ -2972,7 +2986,7 @@ function renderCalendarPanel(container, student){
 
   var legend = document.createElement('div');
   legend.className = 'cal-legend';
-  legend.innerHTML = '<span><span class="cal-dot" style="background:var(--danger-tint);border:1px solid var(--danger);"></span>Devamsız</span><span><span class="cal-dot" style="background:var(--amber-tint);border:1px solid var(--amber);"></span>İzinli</span><span>Dokunuş sırası: devamsız → izinli → kaldır. Köşedeki sayı saattir.</span>';
+  legend.innerHTML = '<span><span class="cal-dot" style="background:var(--danger-tint);border:1px solid var(--danger);"></span>Devamsız</span><span><span class="cal-dot" style="background:var(--amber-tint);border:1px solid var(--amber);"></span>İzinli</span><span>Her dokunuşta 1 saat eklenir; günlük saate ulaşınca sonraki dokunuş kaldırır. Köşedeki sayı saattir.</span>';
   container.appendChild(legend);
 }
 
@@ -3429,11 +3443,12 @@ if (dayHoursEl) {
     if (v > 0 && v <= 24) localStorage.setItem(HOURS_KEY, String(v)); else dayHoursEl.value = getDayHours();
   });
 }
-var askHoursEl = document.getElementById('ask-hours');
-if (askHoursEl) {
-  askHoursEl.checked = getAskHours();
-  askHoursEl.addEventListener('change', function() { localStorage.setItem(ASK_KEY, askHoursEl.checked ? '1' : '0'); });
-}
+document.querySelectorAll('.mode-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    markMode = btn.getAttribute('data-mode') === 'i' ? 'i' : 'd';
+    document.querySelectorAll('.mode-btn').forEach(function(b) { b.classList.toggle('active', b === btn); });
+  });
+});
 var riskBtn = document.getElementById('risk-filter-btn');
 if (riskBtn) { riskBtn.addEventListener('click', function() { riskOnly = !riskOnly; renderStudents(); }); }
 updateDateChip();

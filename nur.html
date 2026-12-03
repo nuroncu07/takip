@@ -1284,6 +1284,17 @@
   .hours-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 14px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.9rem; color: var(--ink-soft); }
   .hours-bar label { display: flex; align-items: center; gap: 8px; }
   .hours-bar input[type="number"] { width: 72px; min-height: 36px; padding: 4px 8px; }
+  .group-hours { flex: 1 1 220px; }
+  .group-hours summary { cursor: pointer; font-weight: 600; color: var(--ink); padding: 6px 0; }
+  .gh-body { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 4px; max-height: 260px; overflow-y: auto; }
+  .gh-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .gh-group { border-top: 1px solid var(--line); padding-top: 8px; }
+  .gh-name { font-weight: 600; color: var(--ink); margin-bottom: 6px; overflow-wrap: anywhere; }
+  .gh-days { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .gh-cell { display: flex; flex-direction: column; gap: 2px; font-size: 0.68rem; color: var(--ink-faint); text-align: center; }
+  .gh-cell input { width: 100%; min-height: 36px; padding: 4px 2px; text-align: center; -moz-appearance: textfield; font-size: 16px; }
+  .gh-cell input::-webkit-outer-spin-button, .gh-cell input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .gh-body { max-height: 320px; }
   .hours-bar .hint { font-size: 0.8rem; color: var(--ink-faint); }
   @media (max-width: 768px) {
     .app-header { padding: 8px 12px; }
@@ -1341,8 +1352,15 @@
     <button type="button" class="mode-btn active" data-mode="d">Devamsız</button>
     <button type="button" class="mode-btn" data-mode="i">İzinli</button>
   </div>
-  <label>Günlük ders saati <input type="number" id="day-hours" min="1" max="24" step="1" value="6"></label>
-  <span class="hint">Güne her dokunuşta 1 saat eklenir (1, 2, 3…). Günlük saate ulaşınca bir sonraki dokunuş kaldırır.</span>
+  <details class="group-hours" id="group-hours">
+    <summary>Grup ders saatleri</summary>
+    <div class="gh-body">
+      <label class="gh-row"><span>Varsayılan (saat)</span> <input type="number" id="day-hours" min="1" max="24" step="1" value="6"></label>
+      <div id="gh-list"></div>
+      <div class="hint">Gün kutusu boşsa "Her gün" değeri, o da boşsa varsayılan kullanılır. 0 yazarsanız o gün ders yok demektir.</div>
+    </div>
+  </details>
+  <span class="hint">Güne her dokunuşta 1 saat eklenir (1, 2, 3…). Grubun o günkü ders saatine ulaşınca bir sonraki dokunuş kaldırır.</span>
 </section>
 
 
@@ -2401,6 +2419,80 @@ function renderChips(){
 
 var HOURS_KEY = 'yoklama_gunluk_saat', markMode = 'd', absTimers = {};
 function getDayHours() { var v = parseFloat(localStorage.getItem(HOURS_KEY)); return v > 0 ? v : 6; }
+var GH_KEY = 'yoklama_grup_saat', lastGhSig = '';
+var GH_DAYS = [['Her gün', null], ['Pzt', 1], ['Sal', 2], ['Çar', 3], ['Per', 4], ['Cum', 5], ['Cmt', 6], ['Paz', 0]];
+function ghKey(g) { return String(g || '').trim(); }
+function loadGroupHours() { try { return JSON.parse(localStorage.getItem(GH_KEY)) || {}; } catch (e) { return {}; } }
+function groupCfg(grup) {
+  var c = loadGroupHours()[ghKey(grup)];
+  if (typeof c === 'number') return { all: c, d: {} };
+  c = c || {};
+  c.d = c.d || {};
+  return c;
+}
+function setGroupField(grup, dow, v) {
+  var m = loadGroupHours(), k = ghKey(grup), c = groupCfg(grup);
+  if (dow === null) { if (v === null) delete c.all; else c.all = v; }
+  else { if (v === null) delete c.d[dow]; else c.d[dow] = v; }
+  m[k] = c;
+  try { localStorage.setItem(GH_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function getGroupHours(grup, iso) {
+  var c = groupCfg(grup);
+  if (iso) {
+    var dow = new Date(iso + 'T00:00:00').getDay();
+    if (typeof c.d[dow] === 'number') return c.d[dow];
+  }
+  if (typeof c.all === 'number') return c.all;
+  return getDayHours();
+}
+function renderGroupHours() {
+  var box = document.getElementById('gh-list');
+  if (!box) return;
+  var names = [], seen = {};
+  students.forEach(function(s) { var g = ghKey(s.grup); if (g && !seen[g]) { seen[g] = 1; names.push(g); } });
+  names.sort(function(a, b) { return a.localeCompare(b, 'tr'); });
+  var sig = names.join('|') + '#' + getDayHours();
+  if (sig === lastGhSig) return;
+  lastGhSig = sig;
+  box.innerHTML = '';
+  names.forEach(function(g) {
+    var c = groupCfg(g);
+    var wrap = document.createElement('div');
+    wrap.className = 'gh-group';
+    var title = document.createElement('div');
+    title.className = 'gh-name';
+    title.textContent = g;
+    var grid = document.createElement('div');
+    grid.className = 'gh-days';
+    var inputs = [];
+    GH_DAYS.forEach(function(def) {
+      var cell = document.createElement('label');
+      cell.className = 'gh-cell';
+      var lb = document.createElement('span');
+      lb.textContent = def[0];
+      var inp = document.createElement('input');
+      inp.type = 'number'; inp.min = '0'; inp.max = '24'; inp.step = '1';
+      var cur = def[1] === null ? c.all : c.d[def[1]];
+      if (typeof cur === 'number') inp.value = cur;
+      inputs.push({ inp: inp, dow: def[1] });
+      inp.addEventListener('change', function() {
+        var raw = String(inp.value).trim().replace(',', '.');
+        var v = parseFloat(raw);
+        if (raw === '') setGroupField(g, def[1], null);
+        else if (v >= 0 && v <= 24) setGroupField(g, def[1], v);
+        else { var o = def[1] === null ? groupCfg(g).all : groupCfg(g).d[def[1]]; inp.value = typeof o === 'number' ? o : ''; return; }
+        var all = groupCfg(g).all;
+        inputs.forEach(function(x) { if (x.dow !== null) x.inp.placeholder = typeof all === 'number' ? String(all) : String(getDayHours()); });
+      });
+      cell.appendChild(lb); cell.appendChild(inp);
+      grid.appendChild(cell);
+    });
+    inputs.forEach(function(x) { x.inp.placeholder = x.dow === null ? String(getDayHours()) : (typeof c.all === 'number' ? String(c.all) : String(getDayHours())); });
+    wrap.appendChild(title); wrap.appendChild(grid);
+    box.appendChild(wrap);
+  });
+}
 function fmtH(n) { return String(Math.round((n || 0) * 10) / 10); }
 function getAbsence(studentId, iso) {
   return absences.find(function(a) { return a.studentId === studentId && a.tarih === iso; });
@@ -2435,7 +2527,14 @@ function toggleAbsence(studentId, iso){
   if (!isApprovedUser()) return;
   var studentObj = students.find(function(x) { return x.id === studentId; });
   var cur = getAbsence(studentId, iso);
-  var maxH = getDayHours();
+  var maxH = getGroupHours(studentObj ? studentObj.grup : '', iso);
+  if (maxH <= 0) {
+    if (!cur) { showToast('Bu grupta bu gün ders yok (0 saat).'); return; }
+    absences = absences.filter(function(x) { return !(x.studentId === studentId && x.tarih === iso); });
+    saveAbsences();
+    scheduleCloudAbsence(studentId, studentObj ? studentObj.grup : '', iso);
+    return;
+  }
   var before = sumDevamsiz(studentId);
   var wasNew = !cur;
   if (!cur) {
@@ -2618,6 +2717,7 @@ function updateSummary(list) {
   box.style.display = '';
   var hb = document.getElementById('hours-bar');
   if (hb) hb.style.display = '';
+  renderGroupHours();
   updateDateChip();
 }
 
@@ -2986,7 +3086,7 @@ function renderCalendarPanel(container, student){
 
   var legend = document.createElement('div');
   legend.className = 'cal-legend';
-  legend.innerHTML = '<span><span class="cal-dot" style="background:var(--danger-tint);border:1px solid var(--danger);"></span>Devamsız</span><span><span class="cal-dot" style="background:var(--amber-tint);border:1px solid var(--amber);"></span>İzinli</span><span>Her dokunuşta 1 saat eklenir; günlük saate ulaşınca sonraki dokunuş kaldırır. Köşedeki sayı saattir.</span>';
+  legend.innerHTML = '<span><span class="cal-dot" style="background:var(--danger-tint);border:1px solid var(--danger);"></span>Devamsız</span><span><span class="cal-dot" style="background:var(--amber-tint);border:1px solid var(--amber);"></span>İzinli</span><span>Her dokunuşta 1 saat eklenir; grubun o günkü ders saatine ulaşınca sonraki dokunuş kaldırır. Köşedeki sayı saattir.</span>';
   container.appendChild(legend);
 }
 
@@ -3324,7 +3424,7 @@ async function cloudSetAbsence(sid, grup, iso, durum, saat) {
 }
 async function migrateOldAbsences() {
   if (!isUserAdmin()) return;
-  if (!confirm('Eski devamsızlık kayıtları yeni (saatli) yapıya aktarılacak. Her eski kayıt, günlük ders saati (' + getDayHours() + ' saat) kadar devamsız sayılır. Devam edilsin mi?')) return;
+  if (!confirm('Eski devamsızlık kayıtları yeni (saatli) yapıya aktarılacak. Her eski kayıt, grubun günlük ders saati kadar devamsız sayılır. Devam edilsin mi?')) return;
   showToast('Aktarım başladı, lütfen bekleyin...');
   try {
     var hrs = getDayHours();
@@ -3343,7 +3443,7 @@ async function migrateOldAbsences() {
       existing[sid + '|' + iso] = 1;
       var k = absDocId(s.grup, iso);
       var g = groups[k] || (groups[k] = { grup: s.grup || '', ay: iso.slice(0, 7), rec: {} });
-      (g.rec[sid] = g.rec[sid] || {})[iso] = { s: 'd', h: hrs };
+      (g.rec[sid] = g.rec[sid] || {})[iso] = { s: 'd', h: getGroupHours(s.grup, iso) || getDayHours() };
       count++;
     }
     legacy.forEach(function(d) {
@@ -3440,7 +3540,7 @@ if (dayHoursEl) {
   dayHoursEl.value = getDayHours();
   dayHoursEl.addEventListener('change', function() {
     var v = parseFloat(String(dayHoursEl.value).replace(',', '.'));
-    if (v > 0 && v <= 24) localStorage.setItem(HOURS_KEY, String(v)); else dayHoursEl.value = getDayHours();
+    if (v > 0 && v <= 24) { localStorage.setItem(HOURS_KEY, String(v)); lastGhSig = ''; renderGroupHours(); } else dayHoursEl.value = getDayHours();
   });
 }
 document.querySelectorAll('.mode-btn').forEach(function(btn) {
